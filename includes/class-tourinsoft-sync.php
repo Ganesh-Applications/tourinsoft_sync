@@ -102,6 +102,9 @@ final class Tourinsoft_Sync {
                         delete_transient( self::LOCK_NAME );
                 }
 
+                //-- Ajoute un hook en fin d'import
+                do_action('after_tourinsoft_sync');
+			
                 // Résumé : totaux de tous les flux et durée de l'import
                 $totals   = $importer->get_totals();
                 $duration = (int) round( microtime( true ) - $start_time );
