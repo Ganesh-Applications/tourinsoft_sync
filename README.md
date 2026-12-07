@@ -22,8 +22,9 @@ Le plugin n'a pas besoin d'être modifié pour ajouter un post type ou un champ.
 7. [Ce que fait l'import](#ce-que-fait-limport)
 8. [Journal](#journal)
 9. [Données enregistrées par le plugin](#données-enregistrées-par-le-plugin)
-10. [Limites connues](#limites-connues)
-11. [Organisation du code](#organisation-du-code)
+10. [Hooks](#hooks)
+11. [Limites connues](#limites-connues)
+12. [Organisation du code](#organisation-du-code)
 
 ---
 
@@ -393,6 +394,16 @@ Tourinsoft_Sync_Logger::error('Message');
 | Meta des médias | `tourinsoft_url` | URL d'origine de l'image |
 
 Ces metas permettent de retrouver les éléments d'un import à l'autre. **Il ne faut pas les supprimer**, sinon les posts, termes et images seront recréés en double.
+
+---
+## Hooks
+
+Le plugin déclenche deux actions wordpress durant le processus d'import :
+
+| Nom de l'action | Paramètres | Déclenchement | Exemple d'utilisation |
+|---|---|---|---|
+| before_tourinsoft_sync | aucun | Avant le début de l'import | Désactiver l'indexation automatiques des taxonomies par un plugin |
+| after_tourinsoft_sync | aucun | A la fin de l'import | Lancer l'indexation des posts créés par un plugin |
 
 ---
 

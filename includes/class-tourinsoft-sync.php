@@ -77,6 +77,9 @@ final class Tourinsoft_Sync {
 	 * Si un import est déjà en cours, ne fait rien
 	 */
         public function sync() {
+                //-- Ajoute un hook en début d'import
+                do_action('before_tourinsoft_sync');
+				
                 //-- On lève la limite de temps d'exécution de PHP quand le serveur le permet.
                 // @ : certains hébergeurs désactivent set_time_limit() et afficheraient un avertissement.
                 @set_time_limit( 0 );
