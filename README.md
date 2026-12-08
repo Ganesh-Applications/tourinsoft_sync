@@ -235,6 +235,7 @@ On peut imbriquer à n'importe quelle profondeur (un répéteur dans un groupe d
 | **Taxonomie** | Une entrée, ou une liste d'entrées | Les termes correspondants (créés si besoin) |
 | **Image** | Une photo, une liste de photos ou une URL | La première photo, importée dans la médiathèque |
 | **Galerie** | Une liste de photos, une photo ou une URL | Toutes les photos, importées dans la médiathèque |
+| **Sélecteur de date**, **date et heure**, **heure** | Une date ou une heure ISO (`2026-05-03T00:00:00`, `08:30:00`) | La date au format de stockage d'ACF |
 
 Types **pas encore gérés**, ignorés avec un avertissement dans le journal : contenu flexible, relation, objet de publication, fichier.
 
@@ -286,6 +287,32 @@ Si `tourinsoft_url_path` est vide, `tourinsoft_path` doit pointer directement su
 - Une image n'est **téléchargée qu'une seule fois**. Elle est ensuite retrouvée grâce à son URL d'origine.
 - La légende et la description sont **mises à jour** quand elles changent dans Tourinsoft.
 - Si le Path Tourinsoft pointe directement sur une URL (texte), l'image est importée sans légende ni description.
+
+### Dates et heures
+
+Tourinsoft envoie les dates au format ISO, sans fuseau horaire (par exemple `Datedebut` : `2026-05-03T00:00:00`, `heuredebut1` : `08:30:00`). ACF ne les convertit pas lui-même : l'import les enregistre donc directement dans le format qu'ACF utilise en base.
+
+| Type ACF | Format enregistré | Exemple |
+|---|---|---|
+| Sélecteur de date (`date_picker`) | `Ymd` | `20260503` |
+| Sélecteur de date et heure (`date_time_picker`) | `Y-m-d H:i:s` | `2026-05-03 00:00:00` |
+| Sélecteur d'heure (`time_picker`) | `H:i:s` | `08:30:00` |
+
+- Le **format d'affichage** (`return_format`) du champ est libre : il ne sert qu'à la lecture avec `get_field()`.
+- Ce format de stockage permet de **trier et filtrer** les posts sur la date (`meta_query` avec `'type' => 'DATE'`, comparaison avec `date('Ymd')`, FacetWP…).
+- La date est lue dans le **fuseau du site**, sans décalage.
+- Date absente, vide ou dans un format inconnu : le champ est vidé (avec un avertissement dans le journal si le format est inconnu). Une heure seule dans un champ date, ou une date seule dans un champ heure, est aussi refusée : rien n'est deviné.
+- Une date avec heure (`2026-05-03T10:30:00`) dans un champ heure est acceptée : seule l'heure est gardée.
+
+Exemple : les périodes d'ouverture (`CALENDRIERs`) dans un répéteur.
+
+```php
+->addRepeater('calendrier', ['tourinsoft_path' => 'CALENDRIERs'])
+    ->addDatePicker('date_debut', ['tourinsoft_path' => 'Datedebut', 'return_format' => 'd/m/Y'])
+    ->addDatePicker('date_fin', ['tourinsoft_path' => 'Datefin', 'return_format' => 'd/m/Y'])
+    ->addTimePicker('lundi_debut_1', ['tourinsoft_path' => 'lundiheuredebut1', 'return_format' => 'H\hi'])
+->endRepeater()
+```
 
 ---
 
@@ -443,6 +470,7 @@ tourinsoft_sync/
 | `build_fields_tree()` | Transforme les champs ACF en arborescence (sous-champs compris) |
 | `build_value()` | Construit la valeur d'un champ à partir du flux (récursive) |
 | `build_row()` | Construit une ligne de répéteur ou le contenu d'un groupe |
+| `format_date()` | Convertit une date ou une heure du flux au format de stockage d'ACF |
 | `get_value_from_path()` | Lit une valeur dans le flux à partir d'un chemin |
 | `get_or_create_post()` | Retrouve, restaure ou crée le post d'une offre |
 | `get_or_create_term()` | Retrouve ou crée un terme de taxonomie |

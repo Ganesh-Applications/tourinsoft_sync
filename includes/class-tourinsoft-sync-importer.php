@@ -10,6 +10,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Tourinsoft_Sync_Importer
 {
+        //-- Format dans lequel ACF enregistre chaque type de champ date / heure en base
+        private const DATE_STORAGE_FORMATS = [
+                'date_picker'      => 'Ymd',
+                'date_time_picker' => 'Y-m-d H:i:s',
+                'time_picker'      => 'H:i:s',
+        ];
+
         private $num_updated_posts = 0;
         private $num_created_posts = 0;
 
@@ -392,10 +399,77 @@ class Tourinsoft_Sync_Importer
                                 }
                                 return $attachment_ids;
 
+                        case 'date_picker':
+                        case 'date_time_picker':
+                        case 'time_picker':
+                                return $this->format_date($source, $field);
+
                         default:
                                 //-- Champ simple : valeur brute du flux
                                 return $source;
                 }
+        }
+
+        /**
+         * Convertit une date ou une heure du flux au format de stockage d'ACF.
+         *
+         * Tourinsoft envoie des dates ISO 8601 sans fuseau horaire (heure locale) :
+         *   - '2026-05-03T00:00:00', '2026-05-27T10:56:29.013' (dates)
+         *   - '08:30:00'                                        (heures)
+         *
+         * ACF n'effectue aucune conversion à l'enregistrement : il faut lui donner
+         * directement son format de stockage (voir DATE_STORAGE_FORMATS), sinon tris
+         * et filtres sur la meta (meta_query, FacetWP…) ne fonctionnent pas.
+         *
+         * @param mixed $source Valeur lue dans le flux.
+         * @param array $field  Nœud du champ (voir build_fields_tree()).
+         * @return string|null Date au format de stockage ACF, ou null si vide ou illisible.
+         */
+        private function format_date($source, array $field)
+        {
+                //-- Absent du flux ou vide : on vide le champ
+                if (!is_string($source) || trim($source) === '') return null;
+
+                $source = trim($source);
+
+                //-- On n'accepte que du ISO 8601 : DateTimeImmutable comprendrait aussi « now »
+                //-- ou « next monday », et une donnée fausse deviendrait une date fausse sans erreur.
+                if (!preg_match('/^(?=\d)(\d{4}-\d{2}-\d{2})?([T ]?\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?$/', $source, $matches))
+                {
+                        Tourinsoft_Sync_Logger::warning("Champ '{$field['name']}' : date '{$source}' non reconnue, champ vidé.");
+                        return null;
+                }
+
+                //-- Heure seule dans un champ date, ou date seule dans un champ heure : PHP compléterait
+                //-- avec la date du jour ou minuit. C'est sans doute une erreur de chemin : on ne devine pas.
+                $has_date = !empty($matches[1]);
+                $has_time = !empty($matches[2]);
+
+                if ($field['type'] !== 'time_picker' && !$has_date)
+                {
+                        Tourinsoft_Sync_Logger::warning("Champ '{$field['name']}' : '{$source}' n'a pas de date, champ vidé.");
+                        return null;
+                }
+
+                if ($field['type'] === 'time_picker' && !$has_time)
+                {
+                        Tourinsoft_Sync_Logger::warning("Champ '{$field['name']}' : '{$source}' n'a pas d'heure, champ vidé.");
+                        return null;
+                }
+
+                try
+                {
+                        //-- Lue dans le fuseau du site, sans décalage (et pas via strtotime() :
+                        //-- WordPress force le fuseau PHP à UTC, ce qui peut décaler la date).
+                        $date = new DateTimeImmutable($source, wp_timezone());
+                }
+                catch (Exception $e)
+                {
+                        Tourinsoft_Sync_Logger::warning("Champ '{$field['name']}' : date '{$source}' invalide, champ vidé.");
+                        return null;
+                }
+
+                return $date->format(self::DATE_STORAGE_FORMATS[$field['type']]);
         }
 
         /**
